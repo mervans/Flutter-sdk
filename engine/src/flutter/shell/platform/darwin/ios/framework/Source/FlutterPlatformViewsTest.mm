@@ -473,10 +473,129 @@ static UIGestureRecognizer* FindForwardingGestureRecognizer(UIView* view) {
   XCTAssertTrue([childClippingView pointInside:CGPointMake(100, 199) withEvent:nil]);
   XCTAssertTrue([childClippingView pointInside:CGPointMake(199, 199) withEvent:nil]);
 
+  // Without clips there is no mask view, and only the subviews are hit tested.
+  XCTAssertNil(childClippingView.maskView);
+
   // The clipping view never takes a touch itself.
   XCTAssertEqual([childClippingView hitTest:CGPointMake(150, 150) withEvent:nil], childView);
   childView.userInteractionEnabled = NO;
   XCTAssertNil([childClippingView hitTest:CGPointMake(150, 150) withEvent:nil]);
+}
+
+// Composites a 10x10 platform view with `stack` into a 10x10 Flutter view, and returns that view.
+// Composites a 10x10 platform view with `stack` into a 10x10 Flutter view, and returns that view.
+// The touch interceptor consults `flutterViewController` when hit testing.
+- (UIView*)flutterViewWithPlatformViewMutators:(const flutter::MutatorsStack&)stack
+                         flutterViewController:(FlutterViewController*)flutterViewController {
+  FlutterPlatformViewsController* controller = CreateTestPlatformViewsController(self.name);
+  controller.flutterViewController = flutterViewController;
+  FlutterPlatformViewsTestMockFlutterPlatformFactory* factory =
+      [[FlutterPlatformViewsTestMockFlutterPlatformFactory alloc] init];
+  [controller registerViewFactory:factory
+                                withId:@"MockFlutterPlatformView"
+      gestureRecognizersBlockingPolicy:FlutterPlatformViewGestureRecognizersBlockingPolicyEager];
+  [controller
+      onMethodCall:[FlutterMethodCall methodCallWithMethodName:@"create"
+                                                     arguments:@{
+                                                       @"id" : @2,
+                                                       @"viewType" : @"MockFlutterPlatformView",
+                                                       @"gestureBlockingPolicy" : @"eager"
+                                                     }]
+            result:^(id result){
+            }];
+
+  UIView* flutterView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  controller.flutterView = flutterView;
+  // The touch interceptor converts the point it hit tests into this view's coordinates.
+  OCMStub([flutterViewController view]).andReturn(flutterView);
+
+  flutter::DlScalar screenScale = [UIScreen mainScreen].scale;
+  flutter::DlMatrix screenScaleMatrix = flutter::DlMatrix::MakeScale({screenScale, screenScale, 1});
+  flutter::EmbeddedViewParams params(screenScaleMatrix, flutter::DlSize(10, 10), stack);
+  CompositeView(controller, 2, params);
+
+  [flutterView addSubview:gMockPlatformView.superview.superview];
+  [flutterView setNeedsLayout];
+  [flutterView layoutIfNeeded];
+  return flutterView;
+}
+
+static flutter::MutatorsStack ScreenScaleStack() {
+  flutter::MutatorsStack stack;
+  flutter::DlScalar screenScale = [UIScreen mainScreen].scale;
+  stack.PushTransform(flutter::DlMatrix::MakeScale({screenScale, screenScale, 1}));
+  return stack;
+}
+
+// Hit tests `point` with the framework instructed to accept a touch there, so that the clips are
+// the only thing that can keep the platform view from being hit.
+static UIView* HitTestAcceptingTouch(UIView* flutterView,
+                                     FlutterViewController* flutterViewController,
+                                     CGPoint point) {
+  OCMStub([flutterViewController platformViewShouldAcceptTouchAtTouchBeganLocation:point])
+      .andReturn(YES);
+  UIEvent* mockEvent = OCMClassMock([UIEvent class]);
+  OCMStub([mockEvent type]).andReturn(UIEventTypeTouches);
+  return [flutterView hitTest:point withEvent:mockEvent];
+}
+
+// Verify that points inside the platform view but outside the clip rect are not hit.
+// See https://github.com/flutter/flutter/issues/195738
+- (void)testPlatformViewIsNotHitTestedOutsideClipRect {
+  FlutterViewController* mockViewController = OCMClassMock([FlutterViewController class]);
+  flutter::MutatorsStack stack = ScreenScaleStack();
+  stack.PushClipRect(flutter::DlRect::MakeXYWH(2, 2, 3, 3));
+  UIView* flutterView = [self flutterViewWithPlatformViewMutators:stack
+                                            flutterViewController:mockViewController];
+
+  XCTAssertEqual(HitTestAcceptingTouch(flutterView, mockViewController, CGPointMake(3, 3)),
+                 gMockPlatformView);
+  XCTAssertEqual(HitTestAcceptingTouch(flutterView, mockViewController, CGPointMake(8, 8)),
+                 flutterView);
+}
+
+- (void)testPlatformViewHitTestingAccountsForTransformedClipRect {
+  FlutterViewController* mockViewController = OCMClassMock([FlutterViewController class]);
+  flutter::MutatorsStack stack = ScreenScaleStack();
+  stack.PushTransform(flutter::DlMatrix::MakeTranslation({2, 2, 0}));
+  stack.PushClipRect(flutter::DlRect::MakeXYWH(0, 0, 3, 3));
+  UIView* flutterView = [self flutterViewWithPlatformViewMutators:stack
+                                            flutterViewController:mockViewController];
+
+  XCTAssertEqual(HitTestAcceptingTouch(flutterView, mockViewController, CGPointMake(3, 3)),
+                 gMockPlatformView);
+  XCTAssertEqual(HitTestAcceptingTouch(flutterView, mockViewController, CGPointMake(8, 8)),
+                 flutterView);
+}
+
+- (void)testPlatformViewIsNotHitTestedOutsideClipRRectCorners {
+  FlutterViewController* mockViewController = OCMClassMock([FlutterViewController class]);
+  flutter::MutatorsStack stack = ScreenScaleStack();
+  stack.PushClipRRect(
+      flutter::DlRoundRect::MakeRectXY(flutter::DlRect::MakeXYWH(0, 0, 10, 10), 4, 4));
+  UIView* flutterView = [self flutterViewWithPlatformViewMutators:stack
+                                            flutterViewController:mockViewController];
+
+  XCTAssertEqual(HitTestAcceptingTouch(flutterView, mockViewController, CGPointMake(5, 5)),
+                 gMockPlatformView);
+  XCTAssertEqual(HitTestAcceptingTouch(flutterView, mockViewController, CGPointMake(0, 0)),
+                 flutterView);
+}
+
+// Verify that no points are hit when the clip rect doesn't intersect the platform view.
+- (void)testPlatformViewIsNotHitTestedWhenClipRectRemovesAllOfIt {
+  FlutterViewController* mockViewController = OCMClassMock([FlutterViewController class]);
+  flutter::MutatorsStack stack = ScreenScaleStack();
+  stack.PushClipRect(flutter::DlRect::MakeXYWH(0, 20, 10, 10));
+  UIView* flutterView = [self flutterViewWithPlatformViewMutators:stack
+                                            flutterViewController:mockViewController];
+
+  for (int x = 0; x < 10; x += 3) {
+    for (int y = 0; y < 10; y += 3) {
+      XCTAssertEqual(HitTestAcceptingTouch(flutterView, mockViewController, CGPointMake(x, y)),
+                     flutterView);
+    }
+  }
 }
 
 - (void)testReleasesBackdropFilterSubviewsOnChildClippingViewDealloc {
