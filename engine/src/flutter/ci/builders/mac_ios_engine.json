@@ -8,7 +8,7 @@
         "definition files."
     ],
     "luci_flags": {
-      "upload_content_hash": true
+        "upload_content_hash": true
     },
     "builds": [
         {
@@ -19,7 +19,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -29,10 +30,13 @@
                 "debug",
                 "--simulator",
                 "--no-lto",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_debug_sim",
+            "timeout": 240,
             "description": "Produces debug mode artifacts to target the x64 iOS simulator.",
             "ninja": {
                 "config": "ci/ios_debug_sim"
@@ -52,7 +56,9 @@
                     "debug",
                     "--simulator",
                     "--no-lto",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -69,7 +75,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -80,10 +87,13 @@
                 "--simulator",
                 "--simulator-cpu=arm64",
                 "--no-lto",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_debug_sim_arm64",
+            "timeout": 240,
             "description": "Produces debug mode artifacts to target the arm64 iOS simulator.",
             "ninja": {
                 "config": "ci/ios_debug_sim_arm64"
@@ -104,7 +114,9 @@
                     "--simulator",
                     "--simulator-cpu=arm64",
                     "--no-lto",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -121,7 +133,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -129,10 +142,13 @@
                 "--ios",
                 "--runtime-mode",
                 "debug",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_debug",
+            "timeout": 240,
             "description": "Produces debug mode artifacts to target iOS.",
             "ninja": {
                 "config": "ci/ios_debug",
@@ -154,7 +170,9 @@
                     "--ios",
                     "--runtime-mode",
                     "debug",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -171,7 +189,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -179,10 +198,13 @@
                 "--ios",
                 "--runtime-mode",
                 "profile",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_profile",
+            "timeout": 240,
             "description": "Produces profile mode artifacts to target iOS.",
             "ninja": {
                 "config": "ci/ios_profile",
@@ -204,7 +226,9 @@
                     "--ios",
                     "--runtime-mode",
                     "profile",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -221,7 +245,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -229,10 +254,13 @@
                 "--ios",
                 "--runtime-mode",
                 "release",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_release",
+            "timeout": 240,
             "description": "Produces release mode artifacts to target iOS.",
             "ninja": {
                 "config": "ci/ios_release",
@@ -254,7 +282,9 @@
                     "--ios",
                     "--runtime-mode",
                     "release",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -271,7 +301,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -282,10 +313,13 @@
                 "--simulator",
                 "--no-lto",
                 "--darwin-extension-safe",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_debug_sim_extension_safe",
+            "timeout": 240,
             "description": "Produces extension safe debug mode artifacts to target the x64 iOS simulator.",
             "ninja": {
                 "config": "ci/ios_debug_sim_extension_safe"
@@ -306,7 +340,9 @@
                     "--simulator",
                     "--no-lto",
                     "--darwin-extension-safe",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -323,7 +359,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -335,10 +372,13 @@
                 "--simulator-cpu=arm64",
                 "--no-lto",
                 "--darwin-extension-safe",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_debug_sim_arm64_extension_safe",
+            "timeout": 240,
             "description": "Produces extension safe debug mode artifacts to target the arm64 iOS simulator.",
             "ninja": {
                 "config": "ci/ios_debug_sim_arm64_extension_safe"
@@ -360,7 +400,9 @@
                     "--simulator-cpu=arm64",
                     "--no-lto",
                     "--darwin-extension-safe",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -377,7 +419,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -386,10 +429,13 @@
                 "--runtime-mode",
                 "debug",
                 "--darwin-extension-safe",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_debug_extension_safe",
+            "timeout": 240,
             "description": "Produces extension safe debug mode artifacts to target iOS.",
             "ninja": {
                 "config": "ci/ios_debug_extension_safe",
@@ -412,7 +458,9 @@
                     "--runtime-mode",
                     "debug",
                     "--darwin-extension-safe",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -429,7 +477,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -438,10 +487,13 @@
                 "--runtime-mode",
                 "profile",
                 "--darwin-extension-safe",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_profile_extension_safe",
+            "timeout": 240,
             "description": "Produces extension safe profile mode artifacts to target iOS.",
             "ninja": {
                 "config": "ci/ios_profile_extension_safe",
@@ -464,7 +516,9 @@
                     "--runtime-mode",
                     "profile",
                     "--darwin-extension-safe",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
@@ -481,7 +535,8 @@
             ],
             "gclient_variables": {
                 "download_android_deps": false,
-                "use_rbe": true
+                "use_rbe": false,
+                "download_bazelisk": true
             },
             "gn": [
                 "--target-dir",
@@ -490,10 +545,13 @@
                 "--runtime-mode",
                 "release",
                 "--darwin-extension-safe",
-                "--rbe",
-                "--xcode-symlinks"
+                "--no-rbe",
+                "--no-goma",
+                "--xcode-symlinks",
+                "--bazel"
             ],
             "name": "ci/ios_release_extension_safe",
+            "timeout": 240,
             "description": "Produces extension safe release mode artifacts to target iOS.",
             "ninja": {
                 "config": "ci/ios_release_extension_safe",
@@ -516,7 +574,9 @@
                     "--runtime-mode",
                     "release",
                     "--darwin-extension-safe",
-                    "--no-rbe"
+                    "--no-rbe",
+                    "--no-goma",
+                    "--bazel"
                 ]
             },
             "properties": {
