@@ -37,6 +37,7 @@ import 'bundle.dart';
 import 'cache.dart';
 import 'compile.dart';
 import 'context/tool_context.dart';
+import 'desktop_device.dart';
 import 'devfs.dart';
 import 'device.dart';
 import 'experimental/extension_device_manager.dart';
@@ -177,7 +178,7 @@ class FlutterDevice {
   FlutterVmService? vmService;
   DevFS? devFS;
   ApplicationPackage? package;
-  StreamSubscription<String>? _loggingSubscription;
+  StreamSubscription<Object>? _loggingSubscription;
 
   /// Whether this device is waiting for a VM Service URI.
   bool get isWaitingForVmService => vmService == null && vmServiceUri != null;
@@ -378,29 +379,43 @@ class FlutterDevice {
     if (_loggingSubscription != null) {
       return;
     }
-    final Stream<String> logStream;
+    final DeviceLogReader logReader;
     if (device is IOSDevice) {
-      logStream = (device! as IOSDevice)
-          .getLogReader(app: package as IOSApp?, usingCISystem: debuggingOptions.usingCISystem)
-          .logLines;
+      logReader = (device! as IOSDevice).getLogReader(
+        app: package as IOSApp?,
+        usingCISystem: debuggingOptions.usingCISystem,
+      );
     } else if (device is AndroidDevice) {
-      logStream = (await (device! as AndroidDevice).getLogReader(
+      logReader = await (device! as AndroidDevice).getLogReader(
         app: package,
         adbLogFiltering: debuggingOptions.adbLogFiltering,
-      )).logLines;
+      );
     } else {
-      logStream = (await device!.getLogReader(app: package)).logLines;
+      logReader = await device!.getLogReader(app: package);
     }
-    _loggingSubscription = logStream.listen(
-      (String line) {
-        if (!line.contains(kVMServiceMessageRegExp)) {
-          logger.printStatus(line, wrap: false);
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        logger.printTrace('Error on device log stream: $error\n$stackTrace');
-      },
-    );
+
+    void printLogLine(String line, {bool isStderr = false}) {
+      if (line.contains(kVMServiceMessageRegExp)) {
+        return;
+      }
+      if (isStderr) {
+        logger.printError(line, wrap: false);
+      } else {
+        logger.printStatus(line, wrap: false);
+      }
+    }
+
+    void reportLogStreamError(Object error, StackTrace stackTrace) {
+      logger.printTrace('Error on device log stream: $error\n$stackTrace');
+    }
+
+    if (logReader is DesktopLogReader) {
+      _loggingSubscription = logReader.logEntries.listen((({String line, bool isStderr}) entry) {
+        printLogLine(entry.line, isStderr: entry.isStderr);
+      }, onError: reportLogStreamError);
+    } else {
+      _loggingSubscription = logReader.logLines.listen(printLogLine, onError: reportLogStreamError);
+    }
   }
 
   Future<void> stopEchoingDeviceLog() async {
