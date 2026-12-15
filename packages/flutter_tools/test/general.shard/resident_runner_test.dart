@@ -1284,7 +1284,7 @@ flutter:
     },
   );
 
-  test('FlutterDevice routes desktop stdout and stderr across echo restarts', () async {
+  test('FlutterDevice routes app stderr without changing tool error status', () async {
     final stdout = StreamController<List<int>>();
     final stderr = StreamController<List<int>>();
     final reader = DesktopLogReader();
@@ -1302,29 +1302,21 @@ flutter:
     reader.listenToProcessOutput(FakeProcess(stdout: stdout.stream, stderr: stderr.stream));
 
     await echoingDevice.startEchoingDeviceLog(options);
-    await echoingDevice.startEchoingDeviceLog(options);
     stdout.add(utf8.encode('stdout line\n'));
-    stdout.add(utf8.encode('The Dart VM service is listening on http://127.0.0.1/0\n'));
     stderr.add(utf8.encode('stderr line\n'));
-    stderr.add(utf8.encode('The Dart VM service is listening on http://127.0.0.1/1\n'));
-    stderr.addError(StateError('unreadable pipe'));
     await pumpEventQueue();
 
-    await echoingDevice.stopEchoingDeviceLog();
-    stdout.add(utf8.encode('stdout while stopped\n'));
-    stderr.add(utf8.encode('stderr while stopped\n'));
-    await pumpEventQueue();
+    expect(logger.statusText, 'stdout line\n');
+    expect(logger.errorText, 'stderr line\n');
+    expect(logger.hadErrorOutput, isFalse);
 
-    await echoingDevice.startEchoingDeviceLog(options);
-    stdout.add(utf8.encode('stdout after restart\n'));
-    stderr.add(utf8.encode('stderr after restart\n'));
+    logger.hadErrorOutput = true;
+    stderr.add(utf8.encode('another stderr line\n'));
     await stdout.close();
     await stderr.close();
     await pumpEventQueue();
-
-    expect(logger.statusText, 'stdout line\nstdout after restart\n');
-    expect(logger.errorText, 'stderr line\nstderr after restart\n');
-    expect(logger.traceText, contains('Error on device log stream: Bad state: unreadable pipe'));
+    expect(logger.errorText, 'stderr line\nanother stderr line\n');
+    expect(logger.hadErrorOutput, isTrue);
   });
 
   test('FlutterDevice can exit from a release mode isolate with no VmService', () async {

@@ -277,6 +277,9 @@ abstract class DesktopDevice extends Device {
   }
 }
 
+/// A desktop process log line tagged with its source stream.
+typedef DesktopLogEntry = ({String line, bool isStderr});
+
 /// A log reader for desktop applications that delegates to a [Process] stdout
 /// and stderr streams.
 ///
@@ -296,10 +299,10 @@ abstract class DesktopDevice extends Device {
 /// This reader is intentionally *not* used for a single launch's VM Service
 /// discovery — see [SingleLaunchLogReader] for that.
 class DesktopLogReader extends DeviceLogReader {
-  final _logController = StreamController<({String line, bool isStderr})>.broadcast();
+  final _logController = StreamController<DesktopLogEntry>.broadcast();
 
   /// The decoded stdout and stderr lines, tagged with their source.
-  Stream<({String line, bool isStderr})> get logEntries => _logController.stream;
+  Stream<DesktopLogEntry> get logEntries => _logController.stream;
 
   /// Adds the stdout and stderr streams of the provided [process] to [logEntries].
   void listenToProcessOutput(Process process) {
