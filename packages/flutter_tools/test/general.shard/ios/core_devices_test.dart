@@ -4393,7 +4393,7 @@ invalid JSON
       const deviceId = 'device-id';
       const destination = '/path/to/recording.mp4';
 
-      testWithoutContext('Successful start screen recording', () async {
+      test('Successful start screen recording', () async {
         fakeProcessManager.addCommand(
           const FakeCommand(
             command: <String>[
@@ -4414,7 +4414,7 @@ invalid JSON
         expect(fakeProcessManager, hasNoRemainingExpectations);
       });
 
-      testWithoutContext(
+      test(
         'startScreenRecording passes duration and jsonOutput to devicectl',
         () async {
           final File jsonOutput = fileSystem.file('/tmp/results.json');

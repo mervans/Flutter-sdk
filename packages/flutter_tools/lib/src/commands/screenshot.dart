@@ -60,8 +60,6 @@ class ScreenshotCommand extends FlutterCommand<TargetDevicesCommandContext>
   final VMServiceConnector _vmServiceConnector;
 
   FileSystem get fs => context.fs;
-  Logger get logger => context.logger;
-  FileSystemUtils get fsUtils => context.fileSystemUtils;
 
   @override
   String get name => 'screenshot';
@@ -79,7 +77,7 @@ class ScreenshotCommand extends FlutterCommand<TargetDevicesCommandContext>
   bool get refreshWirelessDevices => argResults == null || stringArg(_kType) == _kDeviceType;
 
   @override
-  final aliases = const <String>['pic'];
+  final aliases = <String>['pic'];
 
   Device? device;
 
@@ -114,6 +112,7 @@ class ScreenshotCommand extends FlutterCommand<TargetDevicesCommandContext>
 
   @override
   Future<FlutterCommandResult> runCommand() async {
+    final FileSystem fs = context.fs;
     File? outputFile;
     if (argResults?.wasParsed(_kOut) ?? false) {
       outputFile = fs.file(stringArg(_kOut));
@@ -131,7 +130,9 @@ class ScreenshotCommand extends FlutterCommand<TargetDevicesCommandContext>
   }
 
   Future<void> runScreenshot(File? outputFile) async {
-    outputFile ??= fsUtils.getUniqueFile(fs.currentDirectory, 'flutter', 'png');
+    final FileSystem fs = context.fs;
+    final FileSystemUtils fileSystemUtils = context.fileSystemUtils;
+    outputFile ??= fileSystemUtils.getUniqueFile(fs.currentDirectory, 'flutter', 'png');
 
     try {
       await device!.takeScreenshot(outputFile);
@@ -154,11 +155,16 @@ class ScreenshotCommand extends FlutterCommand<TargetDevicesCommandContext>
   }
 
   Future<bool> runSkia(File? outputFile) async {
+    final TargetDevicesCommandContext(
+      :FileSystem fs,
+      :FileSystemUtils fileSystemUtils,
+      :FlutterVersion flutterVersion,
+      :Logger logger,
+    ) = context;
     final Uri vmServiceUrl = Uri.parse(stringArg(_kVmServiceUrl)!);
     final FlutterVmService vmService = await _vmServiceConnector(
       vmServiceUrl,
-      device: device,
-      flutterVersion: context.flutterVersion,
+      flutterVersion: flutterVersion,
       logger: logger,
     );
     final vm_service.Response? skp;
@@ -174,7 +180,7 @@ class ScreenshotCommand extends FlutterCommand<TargetDevicesCommandContext>
       );
       return false;
     }
-    outputFile ??= fsUtils.getUniqueFile(fs.currentDirectory, 'flutter', 'skp');
+    outputFile ??= fileSystemUtils.getUniqueFile(fs.currentDirectory, 'flutter', 'skp');
     final IOSink sink = outputFile.openWrite();
     sink.add(base64.decode(skp.json?['skp'] as String));
     await sink.close();
@@ -206,6 +212,8 @@ class ScreenshotCommand extends FlutterCommand<TargetDevicesCommandContext>
   }
 
   void _showOutputFileInfo(File outputFile) {
+    final FileSystem fs = context.fs;
+    final Logger logger = context.logger;
     final int sizeKB = outputFile.lengthSync() ~/ 1024;
     logger.printStatus('Screenshot written to ${fs.path.relative(outputFile.path)} (${sizeKB}kB).');
   }

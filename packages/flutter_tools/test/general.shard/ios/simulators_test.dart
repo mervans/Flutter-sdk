@@ -554,7 +554,7 @@ void main() {
   });
 
   group('Simulator screen recording', () {
-    testWithoutContext('supports screen recording and records video successfully', () async {
+    test('supports screen recording and records video successfully', () async {
       final xcode = Xcode.test(
         toolContext: FakeToolContext.macosHost(processManager: FakeProcessManager.any()),
       );
@@ -604,7 +604,7 @@ void main() {
       expect(fakeProcessManager, hasNoRemainingExpectations);
     });
 
-    testWithoutContext('startScreenRecording throws ToolExit when simctl fails', () async {
+    test('startScreenRecording throws ToolExit when simctl fails', () async {
       final xcode = Xcode.test(
         toolContext: FakeToolContext.macosHost(processManager: FakeProcessManager.any()),
       );
@@ -655,7 +655,7 @@ void main() {
       );
     });
 
-    testWithoutContext('startScreenRecording respects duration', () async {
+    test('startScreenRecording respects duration', () async {
       fakeAsync((FakeAsync async) {
         final xcode = Xcode.test(
           toolContext: FakeToolContext.macosHost(processManager: FakeProcessManager.any()),

@@ -642,7 +642,7 @@ Uptime: 441088659 Realtime: 521464097
           adb(<String>['shell', 'rm', recordingPath]),
         ];
 
-    testWithoutContext('takeScreenshot succeeds and cleans up remote file', () async {
+    test('takeScreenshot succeeds and cleans up remote file', () async {
       final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
         const FakeCommand(
           command: <String>[
@@ -686,7 +686,7 @@ Uptime: 441088659 Realtime: 521464097
       expect(fakeProcessManager, hasNoRemainingExpectations);
     });
 
-    testWithoutContext('takeScreenshot handles ProcessException and cleans up', () async {
+    test('takeScreenshot handles ProcessException and cleans up', () async {
       final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
         const FakeCommand(
           command: <String>[
@@ -724,7 +724,7 @@ Uptime: 441088659 Realtime: 521464097
       expect(fakeProcessManager, hasNoRemainingExpectations);
     });
 
-    testWithoutContext('takeScreenshot throws ToolExit when pull fails and cleans up', () async {
+    test('takeScreenshot throws ToolExit when pull fails and cleans up', () async {
       final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
         const FakeCommand(
           command: <String>[
@@ -775,7 +775,7 @@ Uptime: 441088659 Realtime: 521464097
       expect(fakeProcessManager, hasNoRemainingExpectations);
     });
 
-    testWithoutContext(
+    test(
       'startScreenRecording defaults to 180 seconds and pulls recording',
       () async {
         final fakeProcessManager = FakeProcessManager.list(recordingCommands());
@@ -790,7 +790,7 @@ Uptime: 441088659 Realtime: 521464097
       },
     );
 
-    testWithoutContext(
+    test(
       'startScreenRecording clamps duration to 180 seconds when greater than 180',
       () async {
         final fakeProcessManager = FakeProcessManager.list(recordingCommands());
@@ -814,7 +814,7 @@ Uptime: 441088659 Realtime: 521464097
       },
     );
 
-    testWithoutContext(
+    test(
       'startScreenRecording clamps duration to 1 second when less than 1',
       () async {
         final fakeProcessManager = FakeProcessManager.list(recordingCommands(timeLimit: '1'));
@@ -832,7 +832,7 @@ Uptime: 441088659 Realtime: 521464097
       },
     );
 
-    testWithoutContext(
+    test(
       'startScreenRecording uses specified duration within 1..180 seconds',
       () async {
         final fakeProcessManager = FakeProcessManager.list(recordingCommands(timeLimit: '45'));
@@ -850,7 +850,7 @@ Uptime: 441088659 Realtime: 521464097
       },
     );
 
-    testWithoutContext('startScreenRecording handles screenrecord failure', () async {
+    test('startScreenRecording handles screenrecord failure', () async {
       final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
         screenrecord(exitCode: 1, stderr: 'screenrecord failed: unsupported resolution'),
         adb(<String>['shell', 'rm', recordingPath]),
@@ -871,7 +871,7 @@ Uptime: 441088659 Realtime: 521464097
       expect(fakeProcessManager, hasNoRemainingExpectations);
     });
 
-    testWithoutContext('startScreenRecording stop() interrupts adb and pulls recording', () async {
+    test('startScreenRecording stop() interrupts adb and pulls recording', () async {
       final completer = Completer<void>();
       final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
         screenrecord(completer: completer),
@@ -893,7 +893,7 @@ Uptime: 441088659 Realtime: 521464097
     });
 
     for (final exitCode in <int>[130, -2, 143, -15]) {
-      testWithoutContext('startScreenRecording treats exit code $exitCode as stopped', () async {
+      test('startScreenRecording treats exit code $exitCode as stopped', () async {
         final fakeProcessManager = FakeProcessManager.list(recordingCommands(exitCode: exitCode));
         final ScreenRecording recording = await setUpAndroidDevice(
           processManager: fakeProcessManager,
@@ -904,7 +904,7 @@ Uptime: 441088659 Realtime: 521464097
       });
     }
 
-    testWithoutContext('startScreenRecording on Windows accepts -1 exit code from kill', () async {
+    test('startScreenRecording on Windows accepts -1 exit code from kill', () async {
       final completer = Completer<void>();
       final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
         screenrecord(exitCode: -1, completer: completer),

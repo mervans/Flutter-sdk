@@ -650,7 +650,7 @@ void main() {
     });
   });
 
-  testWithoutContext('supports screenshot and screen recording', () async {
+  test('supports screenshot and screen recording', () async {
     final device = MacOSDevice(
       analytics: const NoOpAnalytics(),
       appleContext: FakeAppleContext(),
@@ -668,7 +668,7 @@ void main() {
     expect(device.supportsScreenRecording, isTrue);
   });
 
-  testWithoutContext('takeScreenshot runs screencapture successfully', () async {
+  test('takeScreenshot runs screencapture successfully', () async {
     final fileSystem = MemoryFileSystem.test();
     final File outputFile = fileSystem.file('screenshot.png');
     final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
@@ -691,7 +691,7 @@ void main() {
     expect(fakeProcessManager, hasNoRemainingExpectations);
   });
 
-  testWithoutContext('takeScreenshot throws ToolExit when screencapture fails', () async {
+  test('takeScreenshot throws ToolExit when screencapture fails', () async {
     final fileSystem = MemoryFileSystem.test();
     final File outputFile = fileSystem.file('screenshot.png');
     final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
@@ -720,7 +720,7 @@ void main() {
     );
   });
 
-  testWithoutContext(
+  test(
     'startScreenRecording runs screencapture successfully without duration',
     () async {
       final fileSystem = MemoryFileSystem.test();
@@ -747,7 +747,7 @@ void main() {
     },
   );
 
-  testWithoutContext('startScreenRecording runs screencapture with duration', () async {
+  test('startScreenRecording runs screencapture with duration', () async {
     final fileSystem = MemoryFileSystem.test();
     final File outputFile = fileSystem.file('recording.mp4');
     final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
@@ -774,7 +774,7 @@ void main() {
     expect(fakeProcessManager, hasNoRemainingExpectations);
   });
 
-  testWithoutContext('startScreenRecording throws ToolExit when screencapture fails', () async {
+  test('startScreenRecording throws ToolExit when screencapture fails', () async {
     final fileSystem = MemoryFileSystem.test();
     final File outputFile = fileSystem.file('recording.mp4');
     final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
