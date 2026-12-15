@@ -434,10 +434,11 @@ void main() {
       final stdout = StreamController<List<int>>();
       final stderr = StreamController<List<int>>();
       final reader = DesktopLogReader();
-      final entries = <({String line, bool isStderr})>[];
+      final entries = <DesktopLogEntry>[];
       final lines = <String>[];
-      final StreamSubscription<({String line, bool isStderr})> entrySubscription = reader.logEntries
-          .listen(entries.add);
+      final StreamSubscription<DesktopLogEntry> entrySubscription = reader.logEntries.listen(
+        entries.add,
+      );
       final StreamSubscription<String> lineSubscription = reader.logLines.listen(lines.add);
       addTearDown(entrySubscription.cancel);
       addTearDown(lineSubscription.cancel);
@@ -458,7 +459,7 @@ void main() {
       await pumpEventQueue();
 
       expect(lines, <String>['stderr line', 'stdout: £', 'stderr tail']);
-      expect(entries, <({String line, bool isStderr})>[
+      expect(entries, <DesktopLogEntry>[
         (line: 'stderr line', isStderr: true),
         (line: 'stdout: £', isStderr: false),
         (line: 'stderr tail', isStderr: true),
