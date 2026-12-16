@@ -4414,39 +4414,36 @@ invalid JSON
         expect(fakeProcessManager, hasNoRemainingExpectations);
       });
 
-      test(
-        'startScreenRecording passes duration and jsonOutput to devicectl',
-        () async {
-          final File jsonOutput = fileSystem.file('/tmp/results.json');
-          fakeProcessManager.addCommand(
-            FakeCommand(
-              command: <String>[
-                'xcrun',
-                'devicectl',
-                'device',
-                'capture',
-                'screen-record',
-                '--device',
-                deviceId,
-                '--destination',
-                destination,
-                '--duration',
-                '30',
-                '--json-output',
-                jsonOutput.path,
-              ],
-            ),
-          );
+      test('startScreenRecording passes duration and jsonOutput to devicectl', () async {
+        final File jsonOutput = fileSystem.file('/tmp/results.json');
+        fakeProcessManager.addCommand(
+          FakeCommand(
+            command: <String>[
+              'xcrun',
+              'devicectl',
+              'device',
+              'capture',
+              'screen-record',
+              '--device',
+              deviceId,
+              '--destination',
+              destination,
+              '--duration',
+              '30',
+              '--json-output',
+              jsonOutput.path,
+            ],
+          ),
+        );
 
-          await deviceControl.startScreenRecording(
-            deviceId: deviceId,
-            destination: destination,
-            duration: const Duration(seconds: 30),
-            jsonOutput: jsonOutput,
-          );
-          expect(fakeProcessManager, hasNoRemainingExpectations);
-        },
-      );
+        await deviceControl.startScreenRecording(
+          deviceId: deviceId,
+          destination: destination,
+          duration: const Duration(seconds: 30),
+          jsonOutput: jsonOutput,
+        );
+        expect(fakeProcessManager, hasNoRemainingExpectations);
+      });
     });
   });
 }

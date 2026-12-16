@@ -720,32 +720,29 @@ void main() {
     );
   });
 
-  test(
-    'startScreenRecording runs screencapture successfully without duration',
-    () async {
-      final fileSystem = MemoryFileSystem.test();
-      final File outputFile = fileSystem.file('recording.mp4');
-      final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
-        FakeCommand(command: <String>['screencapture', '-v', outputFile.path]),
-      ]);
-      final device = MacOSDevice(
-        analytics: const NoOpAnalytics(),
-        appleContext: FakeAppleContext(),
-        featureFlags: TestFeatureFlags(),
-        templateRenderer: FakeTemplateRenderer(),
-        toolContext: FakeToolContext(
-          fs: fileSystem,
-          logger: BufferLogger.test(),
-          os: FakeOperatingSystemUtils(),
-          processManager: fakeProcessManager,
-        ),
-      );
+  test('startScreenRecording runs screencapture successfully without duration', () async {
+    final fileSystem = MemoryFileSystem.test();
+    final File outputFile = fileSystem.file('recording.mp4');
+    final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
+      FakeCommand(command: <String>['screencapture', '-v', outputFile.path]),
+    ]);
+    final device = MacOSDevice(
+      analytics: const NoOpAnalytics(),
+      appleContext: FakeAppleContext(),
+      featureFlags: TestFeatureFlags(),
+      templateRenderer: FakeTemplateRenderer(),
+      toolContext: FakeToolContext(
+        fs: fileSystem,
+        logger: BufferLogger.test(),
+        os: FakeOperatingSystemUtils(),
+        processManager: fakeProcessManager,
+      ),
+    );
 
-      final ScreenRecording recording = await device.startScreenRecording(outputFile);
-      await recording.done;
-      expect(fakeProcessManager, hasNoRemainingExpectations);
-    },
-  );
+    final ScreenRecording recording = await device.startScreenRecording(outputFile);
+    await recording.done;
+    expect(fakeProcessManager, hasNoRemainingExpectations);
+  });
 
   test('startScreenRecording runs screencapture with duration', () async {
     final fileSystem = MemoryFileSystem.test();

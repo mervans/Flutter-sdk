@@ -775,80 +775,68 @@ Uptime: 441088659 Realtime: 521464097
       expect(fakeProcessManager, hasNoRemainingExpectations);
     });
 
-    test(
-      'startScreenRecording defaults to 180 seconds and pulls recording',
-      () async {
-        final fakeProcessManager = FakeProcessManager.list(recordingCommands());
-        final AndroidDevice device = setUpAndroidDevice(
-          processManager: fakeProcessManager,
-          fileSystem: fileSystem,
-        );
+    test('startScreenRecording defaults to 180 seconds and pulls recording', () async {
+      final fakeProcessManager = FakeProcessManager.list(recordingCommands());
+      final AndroidDevice device = setUpAndroidDevice(
+        processManager: fakeProcessManager,
+        fileSystem: fileSystem,
+      );
 
-        final ScreenRecording recording = await device.startScreenRecording(outputFile);
-        await recording.done;
-        expect(fakeProcessManager, hasNoRemainingExpectations);
-      },
-    );
+      final ScreenRecording recording = await device.startScreenRecording(outputFile);
+      await recording.done;
+      expect(fakeProcessManager, hasNoRemainingExpectations);
+    });
 
-    test(
-      'startScreenRecording clamps duration to 180 seconds when greater than 180',
-      () async {
-        final fakeProcessManager = FakeProcessManager.list(recordingCommands());
-        final logger = BufferLogger.test();
-        final AndroidDevice device = setUpAndroidDevice(
-          processManager: fakeProcessManager,
-          fileSystem: fileSystem,
-          logger: logger,
-        );
+    test('startScreenRecording clamps duration to 180 seconds when greater than 180', () async {
+      final fakeProcessManager = FakeProcessManager.list(recordingCommands());
+      final logger = BufferLogger.test();
+      final AndroidDevice device = setUpAndroidDevice(
+        processManager: fakeProcessManager,
+        fileSystem: fileSystem,
+        logger: logger,
+      );
 
-        final ScreenRecording recording = await device.startScreenRecording(
-          outputFile,
-          duration: const Duration(seconds: 300),
-        );
-        await recording.done;
-        expect(fakeProcessManager, hasNoRemainingExpectations);
-        expect(
-          logger.warningText,
-          contains('Android screen recording has a maximum limit of 180 seconds'),
-        );
-      },
-    );
+      final ScreenRecording recording = await device.startScreenRecording(
+        outputFile,
+        duration: const Duration(seconds: 300),
+      );
+      await recording.done;
+      expect(fakeProcessManager, hasNoRemainingExpectations);
+      expect(
+        logger.warningText,
+        contains('Android screen recording has a maximum limit of 180 seconds'),
+      );
+    });
 
-    test(
-      'startScreenRecording clamps duration to 1 second when less than 1',
-      () async {
-        final fakeProcessManager = FakeProcessManager.list(recordingCommands(timeLimit: '1'));
-        final AndroidDevice device = setUpAndroidDevice(
-          processManager: fakeProcessManager,
-          fileSystem: fileSystem,
-        );
+    test('startScreenRecording clamps duration to 1 second when less than 1', () async {
+      final fakeProcessManager = FakeProcessManager.list(recordingCommands(timeLimit: '1'));
+      final AndroidDevice device = setUpAndroidDevice(
+        processManager: fakeProcessManager,
+        fileSystem: fileSystem,
+      );
 
-        final ScreenRecording recording = await device.startScreenRecording(
-          outputFile,
-          duration: Duration.zero,
-        );
-        await recording.done;
-        expect(fakeProcessManager, hasNoRemainingExpectations);
-      },
-    );
+      final ScreenRecording recording = await device.startScreenRecording(
+        outputFile,
+        duration: Duration.zero,
+      );
+      await recording.done;
+      expect(fakeProcessManager, hasNoRemainingExpectations);
+    });
 
-    test(
-      'startScreenRecording uses specified duration within 1..180 seconds',
-      () async {
-        final fakeProcessManager = FakeProcessManager.list(recordingCommands(timeLimit: '45'));
-        final AndroidDevice device = setUpAndroidDevice(
-          processManager: fakeProcessManager,
-          fileSystem: fileSystem,
-        );
+    test('startScreenRecording uses specified duration within 1..180 seconds', () async {
+      final fakeProcessManager = FakeProcessManager.list(recordingCommands(timeLimit: '45'));
+      final AndroidDevice device = setUpAndroidDevice(
+        processManager: fakeProcessManager,
+        fileSystem: fileSystem,
+      );
 
-        final ScreenRecording recording = await device.startScreenRecording(
-          outputFile,
-          duration: const Duration(seconds: 45),
-        );
-        await recording.done;
-        expect(fakeProcessManager, hasNoRemainingExpectations);
-      },
-    );
+      final ScreenRecording recording = await device.startScreenRecording(
+        outputFile,
+        duration: const Duration(seconds: 45),
+      );
+      await recording.done;
+      expect(fakeProcessManager, hasNoRemainingExpectations);
+    });
 
     test('startScreenRecording handles screenrecord failure', () async {
       final fakeProcessManager = FakeProcessManager.list(<FakeCommand>[
