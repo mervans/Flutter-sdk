@@ -74,6 +74,14 @@ final class ClippingMaskView: UIView {
     false
   }
 
+  /// Returns whether `point`, in this view's coordinates, is inside all of the clips added since
+  /// the last `reset()`.
+  func contains(_ point: CGPoint) -> Bool {
+    // CGPaths don't have a fill type, so we use the non-zero rule, as used in `draw(_:)` and
+    // `shapeLayer`.
+    paths.allSatisfy { $0.contains(point, using: .winding) }
+  }
+
   override func draw(_ rect: CGRect) {
     // It's hard to compute intersection of arbitrary non-rect paths, so fall back to software
     // rendering.
