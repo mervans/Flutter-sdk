@@ -28,6 +28,7 @@ import '../context/tool_context.dart';
 import '../convert.dart';
 import '../darwin/darwin.dart';
 import '../features.dart';
+import '../flutter_cache.dart';
 import '../flutter_plugins.dart';
 import '../ios/xcodeproj.dart';
 import '../macos/cocoapod_utils.dart';
@@ -80,6 +81,7 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
       _output,
       _platformOption,
       _buildMode,
+      _remote,
     ], verboseHelp: verboseHelp);
   }
 
@@ -102,6 +104,13 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
     defaultsTo: <String>['debug', 'profile', 'release'],
     allowed: <String>['debug', 'profile', 'release'],
     help: 'Build modes to include.',
+  );
+
+  static const _remote = FlagOptionDescriptor(
+    name: 'remote',
+    help:
+        'Use a remote binary dependency for the Flutter framework to avoid distributing the '
+        'Flutter.xcframework.',
   );
 
   @override
@@ -150,11 +159,14 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
     ];
   }
 
+  bool get useRemoteFlutterFramework => boolArg('remote');
+
   @override
   Future<void> validateCommand() async {
     await super.validateCommand();
     _validateTargetPlatform();
     _validateFeatureFlags();
+    _validateRemoteFlag();
     final Xcode xcode = context.xcode;
     if (!xcode.isInstalled) {
       throwToolExit(
@@ -207,6 +219,29 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
         'Swift Package Manager is disabled. Ensure it is enabled in your global config ("flutter '
         'config --enable-swift-package-manager") and is not disabled in your Flutter '
         "project's pubspec.yaml.",
+      );
+    }
+  }
+
+  /// Validates the `--remote` flag is only used on the beta or stable channel.
+  ///
+  /// Throws a [ToolExit] if `--remote` is used on an unsupported channel outside of CI.
+  ///
+  /// Remote can only be used on beta and stable because it requires the Flutter framework to be
+  /// already code-signed.
+  void _validateRemoteFlag() {
+    if (!useRemoteFlutterFramework || usingCISystem) {
+      return;
+    }
+    final FlutterVersion flutterVersion = context.toolContext.flutterVersion;
+    final GitTagVersion gitTagVersion = flutterVersion.gitTagVersion;
+    if (gitTagVersion.x == null ||
+        gitTagVersion.y == null ||
+        gitTagVersion.z == null ||
+        gitTagVersion.commits != 0) {
+      throwToolExit(
+        '--remote is only supported on the beta or stable channel. '
+        'Detected version is ${flutterVersion.frameworkVersion}',
       );
     }
   }
@@ -319,13 +354,16 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
         flutterIntegrationPackage: flutterIntegrationPackage,
         plugins: plugins,
         xcodeBuildConfiguration: xcodeBuildConfiguration,
+        buildMode: buildInfo.mode,
         xcframeworkOutput: xcframeworkOutput,
+        cacheDirectory: cacheDirectory,
       );
     }
     await flutterNativeIntegrationSwiftPackage.generateSwiftPackages(
       outputDirectory: outputDirectory,
       flutterIntegrationPackage: flutterIntegrationPackage,
       highestSupportedVersion: pluginSwiftDependencies.highestSupportedVersion,
+      useRemoteFlutterFramework: useRemoteFlutterFramework,
     );
     createSourcesSymlink(flutterIntegrationPackage, buildInfos.first.mode.uppercaseName);
 
@@ -351,11 +389,13 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
     required File codesignIdentityFile,
   }) async {
     logger.printStatus('Building for $xcodeBuildConfiguration...');
-    await flutterFrameworkDependency.generateArtifacts(
-      buildMode: buildInfo.mode,
-      xcframeworkOutput: xcframeworkOutput,
-      codesignIdentity: codesignIdentity,
-    );
+    if (!useRemoteFlutterFramework) {
+      await flutterFrameworkDependency.generateArtifacts(
+        buildMode: buildInfo.mode,
+        xcframeworkOutput: xcframeworkOutput,
+        codesignIdentity: codesignIdentity,
+      );
+    }
 
     await appAndNativeAssetsDependencies.generateArtifacts(
       buildInfo: buildInfo,
@@ -380,7 +420,9 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
     required Directory flutterIntegrationPackage,
     required List<Plugin> plugins,
     required String xcodeBuildConfiguration,
+    required BuildMode buildMode,
     required Directory xcframeworkOutput,
+    required Directory cacheDirectory,
   }) async {
     final Status status = logger.startProgress('   ├─Generating swift packages...');
     try {
@@ -389,7 +431,12 @@ class BuildSwiftPackage extends BuildSubCommand<BuildSwiftPackageContext> {
       );
       final Directory packagesForConfiguration = modeDirectory.childDirectory(_kPackages);
 
-      await flutterFrameworkDependency.generateSwiftPackage(packagesForConfiguration);
+      await flutterFrameworkDependency.generateSwiftPackage(
+        packagesForConfiguration,
+        cacheDirectory: cacheDirectory,
+        buildMode: buildMode,
+        remote: useRemoteFlutterFramework,
+      );
 
       await pluginRegistrant.generateSwiftPackage(
         modeDirectory: modeDirectory,
@@ -654,7 +701,12 @@ class FlutterFrameworkDependency {
 
   /// Creates a FlutterFramework swift package within the [packagesForConfiguration]. This swift
   /// package vends the Flutter xcframework.
-  Future<void> generateSwiftPackage(Directory packagesForConfiguration) async {
+  Future<void> generateSwiftPackage(
+    Directory packagesForConfiguration, {
+    required Directory cacheDirectory,
+    required BuildMode buildMode,
+    required bool remote,
+  }) async {
     final flutterFrameworkPackage = SwiftPackage(
       manifest: packagesForConfiguration
           .childDirectory(kFlutterGeneratedFrameworkSwiftPackageTargetName)
@@ -673,9 +725,11 @@ class FlutterFrameworkDependency {
           name: kFlutterGeneratedFrameworkSwiftPackageTargetName,
           dependencies: [SwiftPackageTargetDependency.target(name: _targetPlatform.binaryName)],
         ),
-        SwiftPackageTarget.binaryTarget(
-          name: _targetPlatform.binaryName,
-          relativePath: '../../$_kFrameworks/${_targetPlatform.binaryName}.xcframework',
+        await binaryTarget(
+          cacheDirectory: cacheDirectory,
+          remote: remote,
+          platform: _targetPlatform,
+          mode: buildMode,
         ),
       ],
       templateRenderer: _utils.templateRenderer,
@@ -706,6 +760,159 @@ class FlutterFrameworkDependency {
     name: kFlutterGeneratedFrameworkSwiftPackageTargetName,
     packageName: kFlutterGeneratedFrameworkSwiftPackageTargetName,
   );
+
+  /// Returns the [SwiftPackageTarget] for the Flutter framework.
+  ///
+  /// When [remote] is true, returns a remote binary target with the artifact zip URL and checksum.
+  /// Otherwise, returns a local binary target pointing to the copied XCFramework.
+  Future<SwiftPackageTarget> binaryTarget({
+    required bool remote,
+    required Directory cacheDirectory,
+    required FlutterDarwinPlatform platform,
+    required BuildMode mode,
+  }) async {
+    if (remote) {
+      final (:Uri url, :String checksum) = await _getRemoteArtifactUrlAndChecksum(
+        cacheDirectory: cacheDirectory,
+        platform: platform,
+        mode: mode,
+      );
+      return SwiftPackageTarget.remoteBinaryTarget(
+        name: platform.binaryName,
+        zipUrl: url.toString(),
+        zipChecksum: checksum,
+      );
+    }
+    return SwiftPackageTarget.binaryTarget(
+      name: platform.binaryName,
+      relativePath: '../../$_kFrameworks/${platform.binaryName}.xcframework',
+    );
+  }
+
+  /// Returns the remote URL and Swift package checksum for the Flutter framework artifact zip.
+  ///
+  /// Uses the checksum recorded in the Flutter engine artifact cache when the artifact zip was
+  /// downloaded (see [SwiftPackageChecksumArtifact]), if it was recorded for the same URL. If
+  /// unavailable, restores the checksum from [cacheDirectory] if the URL has not changed;
+  /// otherwise, downloads the artifact zip, computes the checksum, and caches it for subsequent
+  /// runs.
+  Future<({Uri url, String checksum})> _getRemoteArtifactUrlAndChecksum({
+    required Directory cacheDirectory,
+    required FlutterDarwinPlatform platform,
+    required BuildMode mode,
+  }) async {
+    final String zipFileName = platform.artifactZip;
+    final Uri url = Uri.parse(
+      '${_utils.cache.storageBaseUrl}/flutter_infra_release/flutter/${_utils.cache.engineRevision}'
+      '/${platform.artifactName(mode)}/$zipFileName',
+    );
+
+    // First try to get the checksum from the engine cache
+    final File engineCacheChecksumFile = _utils.fileSystem.file(
+      _utils.artifacts.getArtifactPath(
+        platform.archiveZipChecksumArtifact,
+        platform: platform.targetPlatform,
+        mode: mode,
+      ),
+    );
+    final String? engineCacheChecksum = _restoreChecksumFromCachedFile(
+      cachedChecksumFile: engineCacheChecksumFile,
+      url: url,
+    );
+    if (engineCacheChecksum != null) {
+      return (url: url, checksum: engineCacheChecksum);
+    }
+
+    // Next, try to get the checksum from this command's build cache
+    final File buildCacheChecksumFile = cacheDirectory
+        .childDirectory(mode.uppercaseName)
+        .childFile('flutter_framework_checksum.json');
+    final String? buildCacheChecksum = _restoreChecksumFromCachedFile(
+      cachedChecksumFile: buildCacheChecksumFile,
+      url: url,
+    );
+    if (buildCacheChecksum != null) {
+      return (url: url, checksum: buildCacheChecksum);
+    }
+
+    // If fails to get checksum from both caches, download and compute the checksum and save it to
+    // the cache for next time.
+    final String checksum = await _downloadAndComputeChecksum(
+      url: url,
+      cacheDirectory: cacheDirectory,
+      artifactZip: zipFileName,
+      mode: mode,
+    );
+    _saveChecksumToCache(cachedChecksumFile: buildCacheChecksumFile, url: url, checksum: checksum);
+    return (url: url, checksum: checksum);
+  }
+
+  /// Returns the cached checksum from [cachedChecksumFile] if the file exists and the cached URL
+  /// matches [url]. Otherwise, returns null.
+  String? _restoreChecksumFromCachedFile({required File cachedChecksumFile, required Uri url}) {
+    if (!cachedChecksumFile.existsSync()) {
+      return null;
+    }
+    try {
+      if (json.decode(cachedChecksumFile.readAsStringSync())
+          case {'url': final String cachedUrl, 'checksum': final String cachedChecksum}
+          when cachedUrl == url.toString() && cachedChecksum.isNotEmpty) {
+        return cachedChecksum;
+      }
+    } on Exception catch (e) {
+      _utils.logger.printTrace('Failed to read cached checksum: $e');
+    } on TypeError catch (e) {
+      _utils.logger.printTrace('Failed to read cached checksum: $e');
+    }
+    return null;
+  }
+
+  /// Downloads the framework artifact zip from [url] to a temporary directory in
+  /// [cacheDirectory] and computes its Swift package checksum.
+  Future<String> _downloadAndComputeChecksum({
+    required Uri url,
+    required Directory cacheDirectory,
+    required String artifactZip,
+    required BuildMode mode,
+  }) async {
+    final Directory destination = cacheDirectory.createTempSync('temp_${mode}_');
+    try {
+      await _utils.cache.downloadFile('Preparing remote Flutter framework...', url, destination);
+      try {
+        final ProcessResult checksumResult = await _utils.processManager.run([
+          ..._utils.xcode.xcrunCommand(),
+          'swift',
+          'package',
+          'compute-checksum',
+          artifactZip,
+        ], workingDirectory: destination.path);
+        if (checksumResult.exitCode != 0) {
+          throwToolExit('Failed to compute checksum for $artifactZip: ${checksumResult.stderr}');
+        }
+        return checksumResult.stdout.toString().trim();
+      } on ProcessException catch (e) {
+        throwToolExit(
+          'Failed to run "swift package compute-checksum". '
+          'Please ensure Xcode is installed.\n'
+          'Error: ${e.message}',
+        );
+      }
+    } finally {
+      ErrorHandlingFileSystem.deleteIfExists(destination, recursive: true);
+    }
+  }
+
+  /// Saves the [url] and [checksum] to [cachedChecksumFile] to avoid re-downloading on subsequent
+  /// runs.
+  void _saveChecksumToCache({
+    required File cachedChecksumFile,
+    required Uri url,
+    required String checksum,
+  }) {
+    cachedChecksumFile
+      ..createSync(recursive: true)
+      ..writeAsStringSync(json.encode({'url': url.toString(), 'checksum': checksum}));
+  }
 }
 
 /// Class that encapsulates logic needed to copy Flutter plugins that support SwiftPM and generate
@@ -1883,6 +2090,7 @@ class FlutterNativeIntegrationSwiftPackage {
     required Directory outputDirectory,
     required Directory flutterIntegrationPackage,
     required SwiftPackageSupportedPlatform highestSupportedVersion,
+    required bool useRemoteFlutterFramework,
   }) async {
     final Directory nativeToolsPackage = flutterIntegrationPackage.childDirectory(
       _kFlutterNativeTools,
@@ -1893,6 +2101,7 @@ class FlutterNativeIntegrationSwiftPackage {
     await _generateSourceFiles(
       scriptsDirectory: scriptsDirectory,
       nativeToolsPackage: nativeToolsPackage,
+      useRemoteFlutterFramework: useRemoteFlutterFramework,
     );
 
     final integrationPackage = SwiftPackage(
@@ -1948,9 +2157,13 @@ class FlutterNativeIntegrationSwiftPackage {
   Future<void> _generateSourceFiles({
     required Directory scriptsDirectory,
     required Directory nativeToolsPackage,
+    required bool useRemoteFlutterFramework,
   }) async {
     await _generateScripts(scriptsDirectory);
-    await _generateToolsSources(nativeToolsPackage.childDirectory(_kSources));
+    await _generateToolsSources(
+      nativeToolsPackage.childDirectory(_kSources),
+      useRemoteFlutterFramework: useRemoteFlutterFramework,
+    );
     await _generatePluginsSources(
       pluginsDirectory: nativeToolsPackage.childDirectory(_kSwiftPlugins),
     );
@@ -1986,7 +2199,10 @@ class FlutterNativeIntegrationSwiftPackage {
 
   /// Generate source files for Swift package executable tools to be used for integrating SwiftPM
   /// into the [sourcesDirectory].
-  Future<void> _generateToolsSources(Directory sourcesDirectory) async {
+  Future<void> _generateToolsSources(
+    Directory sourcesDirectory, {
+    required bool useRemoteFlutterFramework,
+  }) async {
     final ToolContext(fs: FileSystem fileSystem, :Logger logger) = _utils.toolContext;
     final Template toolsTemplate = await Template.fromName(
       fileSystem.path.join('add_to_app', 'darwin', _kTools),
@@ -1996,7 +2212,9 @@ class FlutterNativeIntegrationSwiftPackage {
       templateLocator: _utils.templateLocator,
       templateRenderer: _utils.templateRenderer,
     );
-    toolsTemplate.render(sourcesDirectory, <String, Object>{}, printStatusWhenWriting: false);
+    toolsTemplate.render(sourcesDirectory, <String, Object>{
+      'useRemoteFlutterFramework': useRemoteFlutterFramework,
+    }, printStatusWhenWriting: false);
   }
 
   /// Generate source files for Swift package plugins to be used for integrating SwiftPM into the
